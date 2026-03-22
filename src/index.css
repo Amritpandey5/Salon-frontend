@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+/* Enable dark mode */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Your custom theme */
+@theme {
+  --color-primary: #eca413;
+  --color-primary-dark: #b8800e;
+
+  --color-background-light: #f8f7f6;
+  --color-background-dark: #221c10;
+
+  --color-surface-light: #ffffff;
+  --color-surface-dark: #2d261a;
+
+  --color-charcoal: #221c10;
+  --color-ivory: #f8f7f6;
+
+  --font-display: Manrope, sans-serif;
+  --font-editorial: Newsreader, serif;
+  --font-sans: Inter, sans-serif;
+}
+
+/* Hide scrollbar for Chrome, Safari, Opera */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Hide scrollbar for IE, Edge */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
