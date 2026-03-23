@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { getServices } from '../services/serviceService';
 import { getStylist } from '../services/stylistService';
+import { getBookedSlots } from '../services/bookingsService';
 
 const BookingFlow = ({ initialService, onNavigate }) => {
   const [step, setStep] = useState(1);
@@ -21,12 +22,17 @@ const BookingFlow = ({ initialService, onNavigate }) => {
 
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
   const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
+  // console.log(stylist);
+
+
 
   useEffect(() => {
     const fetchData = async () => {
       try {
         const servicesData = await getServices();
         const stylistData = await getStylist();
+        // console.log(stylistData);
+
         setServices(servicesData || []);
         setStylist(stylistData || []);
       } catch (error) {
@@ -38,6 +44,42 @@ const BookingFlow = ({ initialService, onNavigate }) => {
     };
     fetchData();
   }, []);
+  const [bookings, setBookings] = useState([]);
+
+  useEffect(() => {
+    const fetchBookings = async () => {
+      try {
+        const bookingsData = getBookedSlots();
+        // console.log(bookingsData);
+        setBookings(bookingsData);
+      } catch (error) {
+        console.error("Error in fetching data :", error);
+      }
+    }
+    fetchBookings();
+  }, [selectedDate])
+
+  const isSlotAvailable = (time) => {
+    if (!bookings.length) return true;
+
+    // no stylist selected → check if ANY stylist is free
+    if (!selectedStylistId) {
+      const stylists = stylist;
+      // console.log('stylistArry:', stylists);
+
+      return stylists.some(stylist =>
+        !bookings.some(
+          b => b.time === time && b.stylist._id === stylist
+        )
+      );
+    }
+
+
+    // stylist selected → check only that stylist
+    return !bookings.some(
+      b => b.time === time && b.stylist._id === selectedStylistId
+    );
+  };
 
   const filterServices = services.filter((s) =>
     s.name?.toLowerCase().includes(search.toLowerCase())
@@ -70,6 +112,8 @@ const BookingFlow = ({ initialService, onNavigate }) => {
   if (loading) {
     return <div className='p-6 text-center'>Loading...</div>
   }
+
+
 
   const renderStep = () => {
     switch (step) {
@@ -156,6 +200,9 @@ const BookingFlow = ({ initialService, onNavigate }) => {
       case 2:
         const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
         const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+        const today = new Date();
+        today.setHours(0, 0, 0, 0); // normalize time
+        const timeSlots = ['09:00 AM', '10:00 AM', '11:30 AM', '01:00 PM', '02:30 PM', '04:00 PM'];
         return (
           <div className="space-y-8 animate-in slide-in-from-right duration-300">
             <section className="bg-white dark:bg-surface-dark rounded-3xl p-6 shadow-xl border border-primary/10">
@@ -198,6 +245,10 @@ const BookingFlow = ({ initialService, onNavigate }) => {
                 {[...Array(daysInMonth)].map((_, i) => {
                   const day = i + 1;
 
+                  const currentDateObj = new Date(currentYear, currentMonth, day);
+
+                  const isPast = currentDateObj < today;
+
                   // ✅ FIX
                   const isSelected =
                     selectedDate === `${monthNames[currentMonth]} ${day}`;
@@ -205,12 +256,16 @@ const BookingFlow = ({ initialService, onNavigate }) => {
                   return (
                     <button
                       key={day}
+                      disabled={isPast}
                       onClick={() =>
                         setSelectedDate(`${monthNames[currentMonth]} ${day}`)
                       }
-                      className={`aspect-square flex items-center justify-center rounded-xl text-sm font-bold transition-all ${isSelected
-                        ? 'bg-primary text-white scale-110 shadow-lg shadow-primary/30'
-                        : 'hover:bg-primary/10 text-stone-700 dark:text-stone-300'
+                      className={`aspect-square flex items-center justify-center rounded-xl text-sm font-bold transition-all 
+                         ${isPast
+                          ? 'text-gray-300 cursor-not-allowed' // ❌ past dates style
+                          : isSelected
+                            ? 'bg-primary text-white scale-110 shadow-lg shadow-primary/30'
+                            : 'hover:bg-primary/10 text-stone-700 dark:text-stone-300'
                         }`}
                     >
                       {day}
@@ -220,21 +275,29 @@ const BookingFlow = ({ initialService, onNavigate }) => {
               </div>
             </section>
 
+
             <section>
               <h3 className="text-lg font-bold mb-4 font-editorial">Available Slots</h3>
               <div className="grid grid-cols-2 gap-3">
-                {['09:00 AM', '10:00 AM', '11:30 AM', '01:00 PM', '02:30 PM', '04:00 PM'].map(time => (
-                  <button
-                    key={time}
-                    onClick={() => setSelectedTime(time)}
-                    className={`py-4 rounded-2xl font-bold text-xs uppercase tracking-widest border-2 transition-all ${selectedTime === time
-                      ? 'bg-primary border-primary text-white shadow-lg shadow-primary/20 scale-105'
-                      : 'bg-white dark:bg-surface-dark border-stone-100 dark:border-stone-800 text-stone-600'
-                      }`}
-                  >
-                    {time}
-                  </button>
-                ))}
+                {timeSlots.map(time => {
+                  const available = isSlotAvailable(time);
+
+                  return (
+                    <button
+                      key={time}
+                      disabled={!available}
+                      onClick={() => available && setSelectedTime(time)}
+                      className={`py-4 rounded-2xl font-bold text-xs uppercase tracking-widest border-2 transition-all ${!available
+                          ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                          : selectedTime === time
+                            ? 'bg-primary border-primary text-white'
+                            : 'bg-white dark:bg-surface-dark border-stone-100 dark:border-stone-800 text-stone-600'
+                        }`}
+                    >
+                      {time}
+                    </button>
+                  );
+                })}
               </div>
             </section>
           </div>
